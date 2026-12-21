@@ -1,0 +1,8 @@
+.env
+node_modules/
+finance.db
+*.db-wal
+*.db-shm
+*.db-journal
+.vercel
+.claude/settings.local.json

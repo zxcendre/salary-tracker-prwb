@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Финансовый трекер</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💰</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="auth-screen" class="auth-screen" hidden>
+    <div class="auth-card card">
+      <h1 class="auth-card__title">💰 Финансовый трекер</h1>
+      <div class="segmented auth-tabs" role="tablist" aria-label="Вход или регистрация">
+        <button type="button" class="segmented__btn is-active" data-auth-mode="login" role="tab" aria-selected="true">Вход</button>
+        <button type="button" class="segmented__btn" data-auth-mode="register" role="tab" aria-selected="false">Регистрация</button>
+      </div>
+      <form id="auth-form" class="auth-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="auth-username">Логин</label>
+          <input type="text" id="auth-username" name="username" autocomplete="username" maxlength="32" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="auth-password">Пароль</label>
+          <input type="password" id="auth-password" name="password" autocomplete="current-password" maxlength="128" required>
+        </div>
+        <div class="form-group" id="auth-password2-group" hidden>
+          <label class="form-label" for="auth-password2">Повторите пароль</label>
+          <input type="password" id="auth-password2" name="password2" autocomplete="new-password" maxlength="128">
+        </div>
+        <p id="auth-hint" class="auth-hint" hidden>Логин: 3–32 символа (латиница, цифры, «_», «.», «-»). Пароль: не короче 8 символов.</p>
+        <p id="auth-error" class="form-error" role="alert" hidden></p>
+        <button type="submit" id="auth-submit" class="btn btn--primary auth-submit">Войти</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="app-shell" id="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="sidebar__top">
+        <h1 class="app-title">💰 Финансовый трекер</h1>
+        <div class="balance-block">
+          <span class="balance-block__label">Текущий баланс</span>
+          <span id="balance-value" class="balance-block__value">0,00 ₽</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="theme-toggle" class="icon-btn" aria-label="Переключить тему" title="Переключить тему">🌙</button>
+          <button type="button" id="btn-open-settings" class="icon-btn" aria-label="Настройки" title="Настройки">⚙️</button>
+        </div>
+        <div id="user-block" class="user-block" hidden>
+          <span class="user-block__name" id="user-name"></span>
+          <button type="button" id="btn-logout" class="btn btn--secondary user-block__logout">Выйти</button>
+        </div>
+      </div>
+
+      <nav class="app-nav" aria-label="Навигация по разделам">
+        <div class="app-nav__inner">
+          <a href="#home" class="app-nav__link is-active" data-page="home" aria-current="page">🏠 Главная</a>
+          <a href="#transactions" class="app-nav__link" data-page="transactions">📋 Транзакции</a>
+          <a href="#analytics" class="app-nav__link" data-page="analytics">📊 Аналитика</a>
+        </div>
+      </nav>
+
+      <section id="period-controls" class="period-controls" aria-label="Выбор периода">
+        <div class="period-controls__title">Период</div>
+        <div class="period-tabs" role="group" aria-label="Выбор периода">
+          <button type="button" class="period-tab" data-period="week" aria-pressed="false">Неделя</button>
+          <button type="button" class="period-tab is-active" data-period="month" aria-pressed="true">Месяц</button>
+          <button type="button" class="period-tab" data-period="year" aria-pressed="false">Год</button>
+          <button type="button" class="period-tab" data-period="all" aria-pressed="false">Всё время</button>
+        </div>
+        <div class="period-nav">
+          <button type="button" id="period-prev" class="icon-btn" aria-label="Предыдущий период">←</button>
+          <span id="period-label" class="period-nav__label"></span>
+          <button type="button" id="period-next" class="icon-btn" aria-label="Следующий период">→</button>
+        </div>
+      </section>
+    </aside>
+
+    <main class="container">
+      <div id="page-home" class="page">
+        <section class="kpi-row" aria-label="Сводка за период">
+          <div class="kpi-cards">
+            <div class="card kpi-card">
+              <span class="kpi-card__label kpi-card__label--income">Доходы</span>
+              <span id="summary-income" class="kpi-card__value kpi-card__value--income">0,00 ₽</span>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-card__label kpi-card__label--expense">Расходы</span>
+              <span id="summary-expense" class="kpi-card__value kpi-card__value--expense">0,00 ₽</span>
+              <div id="kpi-ring-expense" class="kpi-ring"></div>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-card__label kpi-card__label--net">Итог</span>
+              <span id="summary-net" class="kpi-card__value">0,00 ₽</span>
+              <div id="kpi-ring-net" class="kpi-ring"></div>
+            </div>
+          </div>
+          <div class="card kpi-bars-card">
+            <div id="kpi-bars" class="kpi-bars"></div>
+          </div>
+        </section>
+
+        <section class="quick-actions" aria-label="Быстрые действия">
+          <button type="button" id="btn-add-income" class="btn btn--income">＋ Добавить доход</button>
+          <button type="button" id="btn-add-expense" class="btn btn--expense">－ Добавить расход</button>
+        </section>
+
+        <section class="recent-transactions card" aria-label="Последние операции">
+          <div class="section-header">
+            <h2>Последние операции</h2>
+            <a href="#transactions" class="section-link" data-page-link="transactions">Все транзакции →</a>
+          </div>
+          <ul id="recent-transactions-list" class="transactions-list"></ul>
+          <p id="recent-empty" class="empty-state" hidden></p>
+        </section>
+      </div>
+
+      <div id="page-transactions" class="page" hidden>
+        <section class="history card" aria-label="История операций">
+          <h2>Транзакции</h2>
+          <div class="filters">
+            <div class="filter-field">
+              <label for="filter-type">Тип</label>
+              <select id="filter-type">
+                <option value="all">Все типы</option>
+                <option value="income">Доходы</option>
+                <option value="expense">Расходы</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="filter-category">Категория</label>
+              <select id="filter-category">
+                <option value="all">Все категории</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="filter-date-from">С</label>
+              <input type="date" id="filter-date-from">
+            </div>
+            <div class="filter-field">
+              <label for="filter-date-to">По</label>
+              <input type="date" id="filter-date-to">
+            </div>
+            <div class="filter-actions">
+              <button type="button" id="btn-reset-filters" class="btn btn--secondary">Сбросить</button>
+            </div>
+          </div>
+          <ul id="transactions-list" class="transactions-list"></ul>
+          <p id="history-empty" class="empty-state" hidden></p>
+        </section>
+      </div>
+
+      <div id="page-analytics" class="page" hidden>
+        <section class="analytics-top" aria-label="Структура доходов и расходов">
+          <div class="card table-card">
+            <div class="table-card__header">
+              <h2>Расходы</h2>
+            </div>
+            <div id="table-expenses" class="cat-table-wrap"></div>
+          </div>
+          <div class="card chart-card">
+            <h2>Расходы по категориям</h2>
+            <div id="chart-expenses" class="chart-body"></div>
+          </div>
+          <div class="card chart-card">
+            <h2>Доходы по категориям</h2>
+            <div id="chart-income" class="chart-body"></div>
+          </div>
+          <div class="card table-card">
+            <div class="table-card__header">
+              <h2>Доходы</h2>
+            </div>
+            <div id="table-income" class="cat-table-wrap"></div>
+          </div>
+        </section>
+
+        <section class="card chart-card chart-card--wide" aria-label="Динамика за 12 месяцев">
+          <h2>Динамика доходов, расходов и баланса</h2>
+          <div id="chart-balance" class="chart-body"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="modal-transaction" class="modal" hidden>
+    <div class="modal__overlay" data-close="modal-transaction"></div>
+    <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="transaction-modal-title">
+      <div class="modal__header">
+        <h2 id="transaction-modal-title">Новая операция</h2>
+      </div>
+      <form id="transaction-form" class="modal__body" novalidate>
+        <input type="hidden" id="tx-id">
+        <div class="form-group">
+          <span class="form-label">Тип операции</span>
+          <div class="segmented" role="radiogroup" aria-label="Тип операции">
+            <label class="segmented__option">
+              <input type="radio" name="tx-type" value="income">
+              <span>Доход</span>
+            </label>
+            <label class="segmented__option">
+              <input type="radio" name="tx-type" value="expense" checked>
+              <span>Расход</span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="tx-amount" class="form-label">Сумма (₽)</label>
+          <input type="number" id="tx-amount" step="0.01" min="0.01" required inputmode="decimal" placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label for="tx-category" class="form-label">Категория</label>
+          <select id="tx-category" required></select>
+        </div>
+        <div class="form-group">
+          <label for="tx-date" class="form-label">Дата</label>
+          <input type="date" id="tx-date" required>
+        </div>
+        <div class="form-group">
+          <label for="tx-comment" class="form-label">Комментарий</label>
+          <textarea id="tx-comment" maxlength="200" rows="2" placeholder="Необязательно (до 200 символов)"></textarea>
+        </div>
+        <p id="tx-error" class="form-error" role="alert" hidden></p>
+        <div class="modal__footer">
+          <button type="button" id="tx-cancel" class="btn btn--secondary">Отмена</button>
+          <button type="submit" class="btn btn--primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-settings" class="modal" hidden>
+    <div class="modal__overlay" data-close="modal-settings"></div>
+    <div class="modal__dialog modal__dialog--wide" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal__header">
+        <h2 id="settings-modal-title">Настройки</h2>
+        <button type="button" id="settings-close" class="icon-btn" aria-label="Закрыть настройки">✕</button>
+      </div>
+      <div class="modal__body">
+        <section class="settings-section">
+          <h3>Категории</h3>
+          <form id="category-form" class="category-form" novalidate>
+            <input type="hidden" id="cat-id">
+            <div class="category-form__row">
+              <div class="form-group">
+                <label for="cat-type" class="form-label">Тип</label>
+                <select id="cat-type">
+                  <option value="expense">Расход</option>
+                  <option value="income">Доход</option>
+                </select>
+              </div>
+              <div class="form-group form-group--grow">
+                <label for="cat-name" class="form-label">Название</label>
+                <input type="text" id="cat-name" maxlength="30" required placeholder="Например, Кофе">
+              </div>
+              <div class="form-group form-group--icon">
+                <label for="cat-icon" class="form-label">Иконка</label>
+                <input type="text" id="cat-icon" maxlength="4" placeholder="📦">
+              </div>
+              <div class="form-group form-group--color">
+                <label for="cat-color" class="form-label">Цвет</label>
+                <input type="color" id="cat-color" value="#3b82f6">
+              </div>
+            </div>
+            <p id="cat-error" class="form-error" role="alert" hidden></p>
+            <div class="category-form__actions">
+              <button type="submit" id="cat-submit" class="btn btn--primary">Добавить категорию</button>
+              <button type="button" id="cat-cancel-edit" class="btn btn--secondary" hidden>Отменить редактирование</button>
+            </div>
+          </form>
+
+          <div class="categories-columns">
+            <div>
+              <h4>Расходы</h4>
+              <ul id="categories-expense-list" class="categories-list"></ul>
+            </div>
+            <div>
+              <h4>Доходы</h4>
+              <ul id="categories-income-list" class="categories-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3>Данные</h3>
+          <div class="data-actions">
+            <button type="button" id="btn-export" class="btn btn--secondary">Экспорт JSON</button>
+            <button type="button" id="btn-import" class="btn btn--secondary">Импорт JSON</button>
+            <button type="button" id="btn-reset-data" class="btn btn--danger">Сбросить все данные</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-confirm" class="modal" hidden>
+    <div class="modal__overlay" data-close="modal-confirm"></div>
+    <div class="modal__dialog modal__dialog--sm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="modal__header">
+        <h2 id="confirm-title">Подтверждение</h2>
+      </div>
+      <div class="modal__body">
+        <p id="confirm-text" class="confirm-text"></p>
+        <div class="modal__footer">
+          <button type="button" id="confirm-cancel" class="btn btn--secondary">Отмена</button>
+          <button type="button" id="confirm-ok" class="btn btn--primary">Удалить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
+  <script src="script.js"></script>
+</body>
+</html>
